@@ -1,0 +1,16 @@
+# Example output
+out/
+
+# Internal plan execution notes, kept local
+.superpowers/
+
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local settings and secrets
+.env
+.claude/settings.local.json

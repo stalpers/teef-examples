@@ -1,0 +1,15 @@
+{
+  "asOf": "2026-11-01",
+  "subprocessors": [
+    {
+      "name": "Example Hosting SA",
+      "purpose": "Infrastructure hosting",
+      "country": "CH"
+    },
+    {
+      "name": "Example Mail GmbH",
+      "purpose": "Transactional email",
+      "country": "DE"
+    }
+  ]
+}

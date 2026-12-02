@@ -1,0 +1,9 @@
+question_id,question_text,status,answer,answer_type,note,evidence_ids
+RES-03,What is the recovery point objective (RPO) in hours?,answered,24,number,,policy
+SEC-01,Is customer data encrypted at rest?,answered,true,bool,AES-256 on all storage volumes,
+OPS-02,In which countries is customer data hosted?,answered,CH;DE,list,,
+RES-05,How often are restores from backup tested?,answered,"Quarterly, with a full restore once a year",text,,policy
+PRIV-02,Which subprocessors process customer data?,reference,,,,subprocessors
+OPS-04,Can the service be deployed on premises?,notApplicable,,,This service is only offered as a cloud service.,
+SEC-09,Do you run a public bug bounty programme?,unknown,,,A decision is expected in the first quarter of 2027.,
+SEC-11,Please share your latest penetration test report.,withheld,,,Available to customers under NDA on request.,

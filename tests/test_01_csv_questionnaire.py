@@ -5,6 +5,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+import teef
 
 HEADER = "question_id,question_text,status,answer,answer_type,note,evidence_ids\n"
 
@@ -103,3 +104,40 @@ def test_load_responses_missing_column(example: ModuleType, tmp_path: Path) -> N
         example.load_responses(write_csv(tmp_path, rows, header=header))
     assert str(err.value).startswith("line 1:")
     assert "answer_type" in str(err.value)
+
+
+def test_main_builds_valid_package(
+    example: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Run from another folder, into an output folder that does not exist yet.
+    monkeypatch.chdir(tmp_path)
+    out = tmp_path / "a" / "b" / "package.zip"
+    assert example.main(["--out", str(out)]) == 0
+    assert out.is_file()
+
+
+def test_sample_package_contents(example: ModuleType, tmp_path: Path) -> None:
+    out = tmp_path / "package.zip"
+    assert example.main(["--out", str(out)]) == 0
+    result = teef.read(out)
+    assert result.valid
+    assert result.manifest is not None
+    assert result.manifest.questionnaires is not None
+    (questionnaire,) = result.manifest.questionnaires
+    assert questionnaire.id == example.QUESTIONNAIRE_ID
+    assert len(questionnaire.responses) == 8
+    statuses = {r.status for r in questionnaire.responses}
+    assert statuses == {"answered", "reference", "unknown", "notApplicable", "withheld"}
+    answer_types = {type(r.answer) for r in questionnaire.responses if r.answer is not None}
+    assert {bool, int, str, list} <= answer_types
+    assert "evidence/subprocessors.json" in result.files
+
+
+def test_main_reports_csv_error(
+    example: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = write_csv(tmp_path, "SEC-02,Since when?,answered,2020,date,,\n")
+    out = tmp_path / "package.zip"
+    assert example.main(["--csv", str(csv_path), "--out", str(out)]) == 2
+    assert "line 2:" in capsys.readouterr().err
+    assert not out.exists()

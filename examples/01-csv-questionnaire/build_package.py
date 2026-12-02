@@ -15,8 +15,11 @@ Run it from the repository root:
 
 from __future__ import annotations
 
+import argparse
 import csv
 import math
+import sys
+from datetime import date
 from pathlib import Path
 
 import pydantic
@@ -122,3 +125,100 @@ def load_responses(csv_path: Path) -> list[teef.Response]:
             except ValueError as err:
                 raise CsvError(reader.line_num, str(err)) from None
         return responses
+
+
+# --- building the package -----------------------------------------------------------
+
+EXAMPLE_DIR = Path(__file__).resolve().parent
+DEFAULT_CSV = EXAMPLE_DIR / "questionnaire.csv"
+DEFAULT_OUT = Path("out/package.zip")
+
+# The questionnaire you are answering: its URI and version come from your customer.
+QUESTIONNAIRE_ID = "https://buyer.example/questionnaires/cloud-due-diligence"
+QUESTIONNAIRE_VERSION = "2026-11"
+
+SUPPLIER = teef.Organization(
+    name="Example Supplier AG", identifier="https://supplier.example/id/ag"
+)
+SERVICE_SCOPE = "Example Cloud Backup, production environment"
+
+
+def build_package(csv_path: Path) -> teef.Package:
+    """Create the package: who publishes it, what it is about, the evidence and the answers."""
+    package = teef.Package(
+        publisher=SUPPLIER,
+        subject=teef.Subject(organization=SUPPLIER, service="Example Cloud Backup"),
+    )
+
+    # Evidence written directly into the manifest, here a short policy summary.
+    package.add_evidence(
+        teef.Evidence(
+            id="policy",
+            kind="policy",
+            title="Backup and recovery policy summary",
+            issuer=SUPPLIER,
+            scope=SERVICE_SCOPE,
+            content=teef.InlineContent(
+                text="Backups run every 24 hours and are kept for 90 days. Restores are "
+                "tested every quarter, with a full restore test once a year."
+            ),
+        )
+    )
+
+    # Evidence carried as a file. teef copies it into the package and records its
+    # path, media type and SHA-256 digest.
+    package.attach_file(
+        id="subprocessors",
+        kind="subprocessor-list",
+        title="Subprocessor list, November 2026",
+        source=EXAMPLE_DIR / "files" / "subprocessors.json",
+        issuer=SUPPLIER,
+        scope=SERVICE_SCOPE,
+        valid_from=date(2026, 11, 1),
+    )
+
+    # The answers from the CSV. Their evidence_ids must match the evidence IDs above.
+    package.add_questionnaire(
+        teef.Questionnaire(
+            id=QUESTIONNAIRE_ID,
+            version=QUESTIONNAIRE_VERSION,
+            responses=load_responses(csv_path),
+        )
+    )
+    return package
+
+
+# --- writing and checking it --------------------------------------------------------
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    parser.add_argument("--csv", type=Path, default=DEFAULT_CSV, help="questionnaire CSV file")
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="package ZIP to write")
+    args = parser.parse_args(argv)
+
+    try:
+        package = build_package(args.csv)
+    except CsvError as err:
+        print(f"{args.csv}: {err}", file=sys.stderr)
+        return 2
+
+    # write_zip checks the package first and writes nothing when a TEEF rule is broken.
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        package.write_zip(args.out)
+    except teef.PackageValidationError as err:
+        print(f"The package was not written: {err}", file=sys.stderr)
+        return 1
+
+    # Read the package back the way a recipient would, and show what they will see.
+    result = teef.read(args.out)
+    print(f"{'VALID' if result.valid else 'INVALID'}  {args.out}")
+    print(f"{len(result.errors)} errors, {len(result.warnings)} warnings")
+    for finding in result.findings:
+        print(f"  {finding.rule_id}  {teef.rule_title(finding.rule_id)}: {finding.message}")
+    return 0 if result.valid else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

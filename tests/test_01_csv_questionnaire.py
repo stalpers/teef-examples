@@ -141,3 +141,15 @@ def test_main_reports_csv_error(
     assert example.main(["--csv", str(csv_path), "--out", str(out)]) == 2
     assert "line 2:" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_main_reports_unknown_evidence_id(
+    example: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = write_csv(tmp_path, "PRIV-02,Subprocessors?,reference,,,,no-such-evidence\n")
+    out = tmp_path / "package.zip"
+    assert example.main(["--csv", str(csv_path), "--out", str(out)]) == 1
+    err = capsys.readouterr().err
+    assert "TEEF-REF-06" in err
+    assert "no-such-evidence" in err
+    assert not out.exists()

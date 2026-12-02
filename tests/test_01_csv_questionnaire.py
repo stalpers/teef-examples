@@ -153,3 +153,35 @@ def test_main_reports_unknown_evidence_id(
     assert "TEEF-REF-06" in err
     assert "no-such-evidence" in err
     assert not out.exists()
+
+
+def test_load_responses_semicolon_delimited(example: ModuleType, tmp_path: Path) -> None:
+    # Excel with German or Swiss settings separates columns with ";" and quotes lists.
+    header = HEADER.replace(",", ";")
+    rows = 'OPS-02;Hosting countries?;answered;"CH;DE";list;;\n'
+    (response,) = example.load_responses(write_csv(tmp_path, rows, header=header))
+    assert response.answer == ["CH", "DE"]
+
+
+def test_load_responses_skips_empty_rows(example: ModuleType, tmp_path: Path) -> None:
+    rows = "RES-03,RPO?,answered,24,number,,\n,,,,,,\n , ,,,,,\n"
+    responses = example.load_responses(write_csv(tmp_path, rows))
+    assert [r.question_id for r in responses] == ["RES-03"]
+
+
+def test_main_reports_missing_csv(
+    example: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    out = tmp_path / "package.zip"
+    assert example.main(["--csv", str(tmp_path / "nope.csv"), "--out", str(out)]) == 2
+    assert "nope.csv" in capsys.readouterr().err
+
+
+def test_main_reports_non_utf8_csv(
+    example: ModuleType, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    csv_path = tmp_path / "answers.csv"
+    csv_path.write_bytes((HEADER + "SEC-01,Verschlüsselt?,answered,ja,text,,\n").encode("cp1252"))
+    out = tmp_path / "package.zip"
+    assert example.main(["--csv", str(csv_path), "--out", str(out)]) == 2
+    assert "UTF-8" in capsys.readouterr().err

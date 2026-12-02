@@ -30,7 +30,9 @@ Use your own files with `--csv answers.csv --out my-package.zip`.
 ## The CSV columns
 
 The first row names the columns. Their order does not matter, but all seven must be there.
-Empty cells mean "not given".
+Empty cells mean "not given", and empty rows are skipped. Columns may be separated by `,` or,
+as Excel does with German, French or Swiss settings, by `;`. Save the file as UTF-8 (in
+Excel: "CSV UTF-8").
 
 | Column | Content |
 |---|---|

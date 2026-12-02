@@ -97,7 +97,11 @@ def load_responses(csv_path: Path) -> list[teef.Response]:
     """
     # utf-8-sig also reads files with the byte order mark that Excel writes.
     with csv_path.open(encoding="utf-8-sig", newline="") as f:
-        reader = csv.DictReader(f)
+        # Excel with German, French or Swiss settings separates columns with ";".
+        header = f.readline()
+        delimiter = ";" if header.count(";") > header.count(",") else ","
+        f.seek(0)
+        reader = csv.DictReader(f, delimiter=delimiter)
         columns = [name.strip() for name in reader.fieldnames or []]
         missing = [name for name in REQUIRED_COLUMNS if name not in columns]
         if missing:
@@ -107,6 +111,8 @@ def load_responses(csv_path: Path) -> list[teef.Response]:
         responses = []
         for row in reader:
             cells = {name: (row.get(name) or "").strip() for name in REQUIRED_COLUMNS}
+            if not any(cells.values()):
+                continue  # spreadsheets often export empty rows at the end
             try:
                 evidence_ids = split_list(cells["evidence_ids"])
                 responses.append(
@@ -201,6 +207,12 @@ def main(argv: list[str] | None = None) -> int:
         package = build_package(args.csv)
     except CsvError as err:
         print(f"{args.csv}: {err}", file=sys.stderr)
+        return 2
+    except UnicodeDecodeError:
+        print(f"{args.csv}: not UTF-8 text, save it as 'CSV UTF-8'", file=sys.stderr)
+        return 2
+    except OSError as err:
+        print(f"{args.csv}: cannot read the file: {err.strerror}", file=sys.stderr)
         return 2
 
     # write_zip checks the package first and writes nothing when a TEEF rule is broken.
